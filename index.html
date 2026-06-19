@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parkly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+:root{
+  --brand:#5145E8; --brand-d:#3E33C9; --ink:#15132E; --muted:#7B7C95;
+  --line:#ECEDF4; --soft:#F4F4FB; --green:#16A34A; --green-bg:#E7F6EC;
+  --map:#E6EAF1; --road:#FFFFFF; --park:#D8EFDC;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#fff;color:var(--ink)}
+
+/* App fills the whole viewport */
+.app{position:fixed;inset:0;overflow:hidden;background:#fff}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;transform:translateY(8px) scale(.996);
+  transition:opacity .34s ease, transform .42s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.screen.active{opacity:1;transform:none;pointer-events:auto}
+
+/* Centered content column for non-map screens */
+.body{flex:1;display:flex;flex-direction:column;padding:34px 22px 34px;overflow:auto;
+  width:100%;max-width:480px;margin:0 auto}
+
+/* MAP */
+.map{position:absolute;inset:0;background:var(--map)}
+.road{position:absolute;background:var(--road)}
+.pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;z-index:5}
+.bub{background:#fff;color:var(--ink);font-weight:700;font-size:14px;padding:7px 13px;border-radius:14px;
+  box-shadow:0 6px 16px -4px rgba(28,25,70,.28);border:1px solid #E7E8F2;white-space:nowrap;transition:.18s}
+.pin:hover .bub{transform:translateY(-1px)}
+.pin .tail{width:9px;height:9px;background:#fff;transform:rotate(45deg);margin:-5px auto 0;border-right:1px solid #E7E8F2;border-bottom:1px solid #E7E8F2}
+.pin.sel .bub{background:var(--brand);color:#fff;border-color:var(--brand);transform:scale(1.08)}
+.pin.sel .tail{background:var(--brand);border-color:var(--brand)}
+.me{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--brand);border:3px solid #fff;
+  box-shadow:0 0 0 6px rgba(81,69,232,.18);transform:translate(-50%,-50%);z-index:4}
+.me::after{content:"";position:absolute;inset:-3px;border-radius:50%;animation:pulse 2s infinite;border:2px solid rgba(81,69,232,.5)}
+@keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+.searchbar{position:absolute;top:22px;left:50%;transform:translateX(-50%);width:calc(100% - 36px);max-width:560px;height:54px;background:#fff;border-radius:16px;
+  display:flex;align-items:center;gap:10px;padding:0 18px;box-shadow:0 8px 22px -8px rgba(28,25,70,.25);z-index:20;font-size:16px;color:var(--muted)}
+.brand-tag{position:absolute;top:92px;left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:7px;
+  background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;box-shadow:0 6px 16px -8px rgba(28,25,70,.25)}
+.brand-tag i{color:var(--brand)}
+.sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;background:#fff;border-radius:26px 26px 0 0;padding:18px 22px 30px;
+  box-shadow:0 -10px 30px -12px rgba(28,25,70,.22);z-index:30}
+.grab{width:38px;height:4px;border-radius:2px;background:#E2E3EE;margin:0 auto 14px}
+
+/* shared bits */
+.wordmark{font-weight:800;letter-spacing:-.3px}
+.h-title{font-size:24px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--brand);color:#fff;
+  border:none;font-family:inherit;font-size:16px;font-weight:700;padding:16px;border-radius:18px;cursor:pointer;transition:.15s}
+.btn:hover{background:var(--brand-d)}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:var(--soft);color:var(--brand)}
+.btn.ghost:hover{background:#ECECF7}
+.iconbtn{width:42px;height:42px;border-radius:13px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);font-size:20px}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--green-bg);color:var(--green);font-weight:700;font-size:14px;padding:8px 13px;border-radius:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.banner{height:170px;background:linear-gradient(135deg,#5F54F0,#4035C6);display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.banner .glyph{width:68px;height:68px;border-radius:20px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;color:#fff;font-size:36px;font-weight:800}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.kv{display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-size:15px}
+.kv+.kv{border-top:1px solid var(--line)}
+.plate{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:22px;letter-spacing:1px;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:7px 14px;display:inline-block}
+.qr{width:200px;height:200px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;margin:0 auto;box-shadow:0 12px 30px -14px rgba(28,25,70,.25)}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--soft);color:var(--brand);font-weight:700;font-size:14px;padding:9px 15px;border-radius:13px}
+.meter{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:50px;letter-spacing:-1px;line-height:1}
+.big{font-size:42px;font-weight:800;letter-spacing:-1px}
+.check{width:78px;height:78px;border-radius:50%;background:var(--green-bg);display:flex;align-items:center;justify-content:center;color:var(--green);font-size:42px;margin:0 auto}
+.spacer{flex:1}
+.fade-up{animation:fadeUp .5s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* On wide screens, give detail-style screens a framed look */
+@media(min-width:640px){
+  .screen:not(#s-map) .body{padding-top:40px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+    <!-- MAP -->
+    <div class="screen active" id="s-map">
+      <div class="map">
+        <div class="road" style="top:33%;left:0;right:0;height:16px"></div>
+        <div class="road" style="top:64%;left:0;right:0;height:11px"></div>
+        <div class="road" style="top:0;bottom:0;left:42%;width:15px"></div>
+        <div class="road" style="top:0;bottom:0;left:78%;width:9px"></div>
+        <div style="position:absolute;top:40%;left:6%;width:28%;height:18%;background:var(--park);border-radius:10px"></div>
+        <div style="position:absolute;top:70%;left:50%;width:24%;height:16%;background:#EDEFF4;border-radius:8px"></div>
+        <div class="me" style="top:52%;left:55%"></div>
+      </div>
+      <div class="searchbar"><i class="ti ti-search" style="font-size:19px"></i><span>Beşiktaş, İstanbul</span><span class="spacer"></span><i class="ti ti-adjustments-horizontal" style="font-size:19px"></i></div>
+      <div class="brand-tag"><i class="ti ti-square-rounded-letter-p"></i> Parkly</div>
+      <div id="pins"></div>
+      <div class="sheet" id="sheet"></div>
+    </div>
+
+    <!-- DETAIL -->
+    <div class="screen" id="s-detail">
+      <div class="banner">
+        <div class="iconbtn" style="position:absolute;top:18px;left:18px" onclick="go('map')"><i class="ti ti-chevron-left"></i></div>
+        <div class="iconbtn" style="position:absolute;top:18px;right:18px;color:var(--muted)"><i class="ti ti-heart"></i></div>
+        <div class="glyph">P</div>
+      </div>
+      <div class="body" style="padding-top:20px">
+        <div class="h-title" id="d-name">—</div>
+        <div class="row muted" style="gap:6px;margin-top:9px;font-size:15px">
+          <i class="ti ti-star-filled" style="color:#F5A623"></i><b style="color:var(--ink)" id="d-rate">4,8</b>
+          <span id="d-dist">· 350 m · 4 dk yürüme</span>
+        </div>
+        <div class="row" style="align-items:baseline;gap:6px;margin-top:22px">
+          <span class="big" id="d-price">₺40</span><span class="muted" style="font-size:16px">/ saat</span>
+        </div>
+        <div style="margin-top:18px"><span class="chip"><span class="dot"></span><span id="d-free">8 boş yer</span> şu an</span></div>
+        <div class="row muted" style="gap:8px;margin-top:18px;font-size:15px"><i class="ti ti-clock" style="font-size:18px"></i>Bugün 09.00 – 22.00 uygun</div>
+        <div class="card" style="margin-top:18px;display:flex;gap:12px;align-items:center">
+          <i class="ti ti-calendar-event" style="font-size:22px;color:var(--brand)"></i>
+          <div><div style="font-weight:700">Bugün · 14.00 – 17.00</div><div class="muted" style="font-size:13px">Rezervasyon aralığı</div></div>
+          <span class="spacer"></span><i class="ti ti-chevron-down muted"></i>
+        </div>
+        <div class="spacer" style="min-height:18px"></div>
+        <button class="btn" onclick="reserve()"><i class="ti ti-bookmark"></i> Yerini rezerve et</button>
+      </div>
+    </div>
+
+    <!-- CONFIRM / QR -->
+    <div class="screen" id="s-confirm">
+      <div class="body" style="text-align:center">
+        <div class="check fade-up" style="margin-top:6px"><i class="ti ti-check"></i></div>
+        <div class="h-title fade-up" style="margin-top:16px">Rezervasyon onaylandı</div>
+        <div class="muted fade-up" style="margin-top:6px;font-size:15px" id="c-lot">—</div>
+        <div class="qr fade-up" style="margin-top:22px">
+          <svg viewBox="0 0 104 104" width="100%" height="100%" role="img" aria-label="QR kod"><rect width="104" height="104" fill="#fff"/><g fill="#15132E"><rect x="0" y="0" width="30" height="30"/><rect x="6" y="6" width="18" height="18" fill="#fff"/><rect x="10" y="10" width="10" height="10"/><rect x="74" y="0" width="30" height="30"/><rect x="80" y="6" width="18" height="18" fill="#fff"/><rect x="84" y="10" width="10" height="10"/><rect x="0" y="74" width="30" height="30"/><rect x="6" y="80" width="18" height="18" fill="#fff"/><rect x="10" y="84" width="10" height="10"/><rect x="40" y="6" width="6" height="6"/><rect x="54" y="6" width="6" height="6"/><rect x="40" y="20" width="6" height="6"/><rect x="62" y="20" width="6" height="6"/><rect x="38" y="38" width="6" height="6"/><rect x="48" y="38" width="6" height="6"/><rect x="58" y="38" width="6" height="6"/><rect x="68" y="44" width="6" height="6"/><rect x="80" y="40" width="6" height="6"/><rect x="92" y="48" width="6" height="6"/><rect x="40" y="50" width="6" height="6"/><rect x="50" y="58" width="6" height="6"/><rect x="62" y="58" width="6" height="6"/><rect x="74" y="60" width="6" height="6"/><rect x="86" y="64" width="6" height="6"/><rect x="40" y="68" width="6" height="6"/><rect x="44" y="84" width="6" height="6"/><rect x="56" y="78" width="6" height="6"/><rect x="56" y="92" width="6" height="6"/><rect x="68" y="84" width="6" height="6"/><rect x="80" y="78" width="6" height="6"/><rect x="92" y="86" width="6" height="6"/><rect x="80" y="92" width="6" height="6"/></g></svg>
+        </div>
+        <div class="plate fade-up" style="margin-top:22px">34 ABC 123</div>
+        <div class="fade-up" style="margin-top:12px;font-size:16px;font-weight:700">Bugün 14.00 – 17.00</div>
+        <div class="fade-up" style="margin-top:14px"><span class="pill"><i class="ti ti-qrcode"></i> Girişte bu kodu okutun</span></div>
+        <div class="spacer" style="min-height:18px"></div>
+        <button class="btn" onclick="enter()"><i class="ti ti-login-2"></i> Otoparka giriş yap</button>
+      </div>
+    </div>
+
+    <!-- ACTIVE -->
+    <div class="screen" id="s-active">
+      <div class="body">
+        <div class="row" style="gap:10px"><span class="dot" style="width:10px;height:10px;box-shadow:0 0 0 5px rgba(22,163,74,.16)"></span><span style="font-weight:700;color:var(--green)">Park halindesiniz</span></div>
+        <div class="h-title" style="margin-top:6px" id="a-lot">—</div>
+        <div class="card" style="margin-top:22px;text-align:center;padding:30px 18px">
+          <div class="muted" style="font-size:14px">Park süresi</div>
+          <div class="meter" style="margin-top:10px;color:var(--ink)" id="a-time">0 dk</div>
+          <div style="margin-top:18px;font-size:15px" class="muted">Şu ana kadar</div>
+          <div class="big" style="margin-top:4px;color:var(--brand)" id="a-cost">₺0,00</div>
+        </div>
+        <div class="kv" style="margin-top:6px"><span class="muted">Giriş saati</span><b id="a-entry">14.02</b></div>
+        <div class="kv"><span class="muted">Ücret</span><b id="a-rate">₺40 / saat</b></div>
+        <div class="spacer" style="min-height:18px"></div>
+        <button class="btn" onclick="exitPark()"><i class="ti ti-logout-2"></i> Çıkışa geç ve öde</button>
+      </div>
+    </div>
+
+    <!-- PAY -->
+    <div class="screen" id="s-pay">
+      <div class="body">
+        <div class="row"><div class="iconbtn" onclick="go('active')"><i class="ti ti-chevron-left"></i></div><div class="h-title" style="margin-left:12px">Çıkış · ödeme</div></div>
+        <div class="card" style="margin-top:22px">
+          <div class="kv"><span class="muted">Otopark</span><b id="p-lot">—</b></div>
+          <div class="kv"><span class="muted">Giriş</span><b id="p-entry">14.02</b></div>
+          <div class="kv"><span class="muted">Çıkış</span><b id="p-exit">16.37</b></div>
+          <div class="kv"><span class="muted">Toplam süre</span><b id="p-dur">2 sa 35 dk</b></div>
+        </div>
+        <div style="text-align:center;margin-top:26px">
+          <div class="muted" style="font-size:15px">Ödenecek tutar</div>
+          <div class="big" style="font-size:48px;margin-top:6px" id="p-amount">₺104,00</div>
+        </div>
+        <div class="card" style="margin-top:24px;display:flex;align-items:center;gap:12px">
+          <i class="ti ti-credit-card" style="font-size:24px;color:var(--brand)"></i>
+          <div><div style="font-weight:700">•••• 4242</div><div class="muted" style="font-size:13px">Visa · varsayılan kart</div></div>
+          <span class="spacer"></span><span style="color:var(--brand);font-weight:700;font-size:14px">Değiştir</span>
+        </div>
+        <div class="spacer" style="min-height:18px"></div>
+        <button class="btn" onclick="pay()"><i class="ti ti-lock"></i> Öde ve çık</button>
+      </div>
+    </div>
+
+    <!-- SUCCESS -->
+    <div class="screen" id="s-success">
+      <div class="body" style="text-align:center;justify-content:center">
+        <div class="check fade-up" style="width:96px;height:96px;font-size:52px"><i class="ti ti-check"></i></div>
+        <div class="h-title fade-up" style="margin-top:20px;font-size:26px">Ödeme tamamlandı</div>
+        <div class="muted fade-up" style="margin-top:8px;font-size:16px">Bariyer açıldı — iyi yolculuklar!</div>
+        <div class="card fade-up" style="margin-top:26px;text-align:left">
+          <div class="kv"><span class="muted">Ödenen</span><b id="su-amount">₺104,00</b></div>
+          <div class="kv"><span class="muted">Otopark</span><b id="su-lot">—</b></div>
+        </div>
+        <div style="margin-top:26px;width:100%"><button class="btn ghost" onclick="resetApp()"><i class="ti ti-home"></i> Başa dön</button></div>
+      </div>
+    </div>
+
+</div>
+
+<script>
+const lots=[
+ {name:"Levent Park Otoparkı",price:40,rate:"4,8",dist:"350 m · 4 dk yürüme",free:8,x:"30%",y:"46%"},
+ {name:"Akmerkez Kapalı Otopark",price:60,rate:"4,6",dist:"650 m · 8 dk yürüme",free:21,x:"68%",y:"36%"},
+ {name:"Sahil Açık Otopark",price:25,rate:"4,3",dist:"500 m · 6 dk yürüme",free:5,x:"15%",y:"58%"},
+ {name:"Çarşı Yanı Otopark",price:30,rate:"4,5",dist:"280 m · 3 dk yürüme",free:12,x:"34%",y:"74%"},
+ {name:"Metro Üstü Otopark",price:45,rate:"4,7",dist:"420 m · 5 dk yürüme",free:3,x:"63%",y:"70%"},
+];
+let current=null, timer=null, entryMin=842, elapsed=0;
+
+const $=id=>document.getElementById(id);
+const TL=n=>"₺"+n.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function fmtDur(m){const h=Math.floor(m/60),mm=m%60;return (h>0?h+" sa ":"")+mm+" dk";}
+function clock(min){min%=1440;const h=Math.floor(min/60),m=min%60;return String(h).padStart(2,"0")+"."+String(m).padStart(2,"0");}
+
+function buildPins(){
+  const wrap=$("pins"); wrap.innerHTML="";
+  lots.forEach((l,i)=>{
+    const p=document.createElement("div");
+    p.className="pin"+(current===l?" sel":"");
+    p.style.left=l.x; p.style.top=l.y;
+    p.innerHTML='<div class="bub">₺'+l.price+'</div><div class="tail"></div>';
+    p.onclick=()=>selectLot(i);
+    wrap.appendChild(p);
+  });
+}
+function defaultSheet(){
+  $("sheet").innerHTML='<div class="grab"></div>'+
+   '<div style="font-size:19px;font-weight:800">12 otopark bulundu</div>'+
+   '<div class="muted" style="margin-top:4px;font-size:15px">Sana en yakını 280 m · ₺25\'ten başlıyor</div>'+
+   '<div class="row muted" style="gap:6px;margin-top:14px;font-size:14px"><i class="ti ti-map-pin"></i>Bir pine tıklayarak detayını gör</div>';
+}
+function selectLot(i){
+  current=lots[i]; buildPins();
+  $("sheet").innerHTML='<div class="grab"></div>'+
+   '<div class="row" style="gap:12px"><div class="glyph" style="width:46px;height:46px;border-radius:14px;background:var(--soft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800">P</div>'+
+   '<div style="flex:1"><div style="font-weight:800;font-size:17px">'+current.name+'</div>'+
+   '<div class="row muted" style="gap:5px;font-size:13px;margin-top:3px"><i class="ti ti-star-filled" style="color:#F5A623"></i><b style="color:var(--ink)">'+current.rate+'</b> · '+current.dist+'</div></div>'+
+   '<div style="text-align:right"><div style="font-weight:800;font-size:18px">₺'+current.price+'</div><div class="muted" style="font-size:12px">/saat</div></div></div>'+
+   '<div class="row" style="margin-top:14px;gap:10px"><span class="chip"><span class="dot"></span>'+current.free+' boş yer</span><span class="spacer"></span></div>'+
+   '<button class="btn" style="margin-top:16px" onclick="openDetail()">Detayı gör</button>';
+}
+function openDetail(){ fillDetail(); go("detail"); }
+function fillDetail(){
+  $("d-name").textContent=current.name;
+  $("d-rate").textContent=current.rate;
+  $("d-dist").textContent="· "+current.dist;
+  $("d-price").textContent="₺"+current.price;
+  $("d-free").textContent=current.free+" boş yer";
+}
+function reserve(){ $("c-lot").textContent=current.name; go("confirm"); }
+function enter(){
+  $("a-lot").textContent=current.name;
+  $("a-rate").textContent="₺"+current.price+" / saat";
+  $("a-entry").textContent=clock(entryMin);
+  elapsed=0; updateActive();
+  clearInterval(timer);
+  timer=setInterval(()=>{elapsed++;updateActive();},1000);
+  go("active");
+}
+function updateActive(){
+  $("a-time").textContent=fmtDur(elapsed);
+  $("a-cost").textContent=TL(elapsed/60*current.price);
+}
+function exitPark(){
+  clearInterval(timer);
+  const dur=Math.max(elapsed,1);
+  const amount=dur/60*current.price;
+  $("p-lot").textContent=current.name;
+  $("p-entry").textContent=clock(entryMin);
+  $("p-exit").textContent=clock(entryMin+dur);
+  $("p-dur").textContent=fmtDur(dur);
+  $("p-amount").textContent=TL(amount);
+  $("su-amount").textContent=TL(amount);
+  $("su-lot").textContent=current.name;
+  go("pay");
+}
+function pay(){ go("success"); }
+function resetApp(){ current=null; buildPins(); defaultSheet(); go("map"); }
+
+function go(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  $("s-"+id).classList.add("active");
+  document.querySelectorAll(".fade-up").forEach(e=>{e.style.animation="none";e.offsetHeight;e.style.animation="";});
+}
+
+buildPins(); defaultSheet();
+</script>
+</body>
+</html>
